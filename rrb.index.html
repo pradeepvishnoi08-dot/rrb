@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RRB JE Merit Index & Selection Predictor</title>
+    <style>
+        :root {
+            --primary: #0056b3;
+            --secondary: #28a745;
+            --dark: #1e293b;
+            --light: #f8fafc;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f1f5f9;
+            color: var(--dark);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            max-width: 500px;
+            width: 100%;
+        }
+        h2 {
+            text-align: center;
+            color: var(--primary);
+            margin-bottom: 25px;
+        }
+        .form-group {
+            margin-bottom: 18px;
+        }
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        input, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+        button {
+            width: 100%;
+            background-color: var(--primary);
+            color: white;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        button:hover {
+            background-color: #004085;
+        }
+        .result-box {
+            margin-top: 25px;
+            padding: 15px;
+            border-radius: 8px;
+            display: none;
+            text-align: center;
+        }
+        .merit-score {
+            font-size: 28px;
+            font-weight: 800;
+            color: var(--primary);
+            margin: 10px 0;
+        }
+        .chance-badge {
+            display: inline-block;
+            padding: 6px 15px;
+            border-radius: 20px;
+            color: white;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+        .high { background-color: #28a745; }
+        .medium { background-color: #ffc107; color: #000; }
+        .low { background-color: #dc3545; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>RRB JE Selection Predictor</h2>
+    
+    <div class="form-group">
+        <label for="marks">Raw/Normalized Marks (Out of 150):</label>
+        <input type="number" id="marks" min="0" max="150" placeholder="e.g. 105" required>
+    </div>
+
+    <div class="form-group">
+        <label for="branch">Engineering Branch:</label>
+        <select id="branch">
+            <option value="civil">Civil Engineering</option>
+            <option value="mech">Mechanical Engineering</option>
+            <option value="elec">Electrical Engineering</option>
+            <option value="cs_it">CS & IT</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label for="zone">RRB Zone:</label>
+        <select id="zone">
+            <option value="high">Allahabad / Mumbai / Secunderabad (High Competition)</option>
+            <option value="mid">Kolkata / Chennai / Chandigarh / Bhopal (Medium)</option>
+            <option value="low">Malda / Siliguri / Jammu / Guwahati (Low Competition)</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label for="category">Category:</label>
+        <select id="category">
+            <option value="UR">UR (General)</option>
+            <option value="OBC">OBC</option>
+            <option value="SC">SC</option>
+            <option value="ST">ST</option>
+        </select>
+    </div>
+
+    <button onclick="calculatePrediction()">Predict My Chance</button>
+
+    <div id="resultBox" class="result-box">
+        <div>आपका अनुमानित Merit Index:</div>
+        <div id="meritIndexResult" class="merit-score">000</div>
+        <div>Selection Chance:</div>
+        <div id="chanceResult" class="chance-badge">Checking...</div>
+    </div>
+</div>
+
+<script>
+function calculatePrediction() {
+    const rawMarks = parseFloat(document.getElementById('marks').value);
+    const branch = document.getElementById('branch').value;
+    const zoneType = document.getElementById('zone').value;
+    const category = document.getElementById('category').value;
+
+    if (isNaN(rawMarks) || rawMarks < 0 || rawMarks > 150) {
+        alert("कृपया 0 से 150 के बीच सही मार्क्स दर्ज करें।");
+        return;
+    }
+
+    // 1. Convert 150 Marks to 100 Scale (Scaling)
+    let scaledMark = (rawMarks / 150) * 100;
+
+    // 2. Set Estimated Mt based on Branch Trends (on 100 scale)
+    let Mt = 75; // Default Base Avg Top Score Out of 100
+    if (branch === 'civil') Mt = 72; // Civil paper generally moderate-hard
+    if (branch === 'mech') Mt = 78;  // Mech has high cutoffs
+    if (branch === 'elec') Mt = 76;
+    if (branch === 'cs_it') Mt = 74;
+
+    // 3. RRB Merit Index Formula Calculation
+    // Merit Index = Sq + (St - Sq) * (M - Mq) / (Mt - Mq)
+    let Mq = 40;
+    let Sq = 350;
+    let meritIndex = Sq + (550 * (scaledMark - Mq) / (Mt - Mq));
+    
+    // Cap minimum merit index to 0
+    if (meritIndex < 0) meritIndex = 0;
+    meritIndex = Math.round(meritIndex);
+
+    // 4. Calculate Selection Threshold dynamically based on Category & Zone
+    let baseThreshold = 580; // Standard UR baseline for safe zone
+    
+    // Adjust base target according to zone competition
+    if (zoneType === 'high') baseThreshold += 40;
+    if (zoneType === 'low') baseThreshold -= 40;
+
+    // Adjust target according to reservation benefits
+    if (category === 'OBC') baseThreshold -= 30;
+    if (category === 'SC') baseThreshold -= 70;
+    if (category === 'ST') baseThreshold -= 95;
+
+    // 5. Determine Selection Chances
+    let chanceText = "";
+    let chanceClass = "";
+
+    if (meritIndex >= baseThreshold + 20) {
+        chanceText = "High Chance (Safe Zone) 🟢";
+        chanceClass = "high";
+    } else if (meritIndex >= baseThreshold - 20 && meritIndex < baseThreshold + 20) {
+        chanceText = "Medium Chance (Border Line) 🟡";
+        chanceClass = "medium";
+    } else {
+        chanceText = "Low Chance (Hard Luck) 🔴";
+        chanceClass = "low";
+    }
+
+    // Display Results
+    document.getElementById('meritIndexResult').innerText = meritIndex;
+    
+    const chanceBadge = document.getElementById('chanceResult');
+    chanceBadge.innerText = chanceText;
+    chanceBadge.className = "chance-badge " + chanceClass;
+    
+    document.getElementById('resultBox').style.display = 'block';
+}
+</script>
+
+</body>
+</html>
